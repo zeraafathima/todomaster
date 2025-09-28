@@ -1,8 +1,2 @@
-import { drizzle } from "drizzle-orm/mysql2";
-import { env } from "../../env";
-import * as schema from "./schema";
-
-export const db = drizzle(env.DATABASE_URL, { 
-    schema,
-    mode: "default"
-});
+// Export everything from client (includes db instance and tables)
+export * from "./client";

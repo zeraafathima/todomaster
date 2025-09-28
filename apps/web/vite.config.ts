@@ -21,4 +21,16 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+
+  // Add this to ensure environment variables are available
+  server: {
+    port: 5173
+    
+  },
+
+  // Define any additional environment variables if needed
+  define: {
+    // This makes sure Vite processes environment variables properly
+    'process.env': {},
+  },
 });

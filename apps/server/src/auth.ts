@@ -1,18 +1,47 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { env } from "../env";
-import { db } from "./db/index";
-import * as schema from "./db/schema";
+import { db } from "./db";
+import * as authSchema from "./db/auth-schema";
+import * as todoSchema from "./db/todo-schema";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "mysql",
-    schema,
+    schema: {
+      ...authSchema,
+      ...todoSchema,
+    },
   }),
   emailAndPassword: {
     enabled: true,
+    requireEmailVerification: false,
   },
-  trustedOrigins: [env.WEB_URL],
+  session: {
+    expiresIn: 60 * 60 * 24 * 30, // 30 days
+    updateAge: 60 * 60 * 24, // Update session every day
+  },
+  socialProviders: {
+    discord: {
+      clientId: process.env.DISCORD_CLIENT_ID || "",
+      clientSecret: process.env.DISCORD_CLIENT_SECRET || "",
+      enabled: !!process.env.DISCORD_CLIENT_ID,
+    },
+    github: {
+      clientId: process.env.GITHUB_CLIENT_ID || "",
+      clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
+      enabled: !!process.env.GITHUB_CLIENT_ID,
+    },
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID || "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+      enabled: !!process.env.GOOGLE_CLIENT_ID,
+    },
+  },
+  trustedOrigins: [process.env.WEB_URL!],
+  secret: process.env.BETTER_AUTH_SECRET!, // Make sure this is set
+  advanced: {
+    generateId: () => crypto.randomUUID(),
+  },
 });
 
 type AuthStatus =
@@ -23,21 +52,6 @@ type AuthStatus =
 /**
  * Represents the authentication status of an application's routes.
  * This type is used to enforce type safety for route authentication requirements.
- *
- * @typedef {string} AuthStatus
- * @property {"IsAuthenticated"} IsAuthenticated - All routes require authentication
- * @property {"IsNotAuthenticated"} IsNotAuthenticated - No routes require authentication
- * @property {"IsMaybeAuthenticated"} IsMaybeAuthenticated - Some routes may require authentication
- *
- * @example
- * // All routes require auth
- * const app = new Hono<HonoAppContext<"IsAuthenticated">>();
- *
- * // Some routes may require auth (default)
- * const app = new Hono<HonoAppContext<"IsMaybeAuthenticated">>();
- *
- * // No routes require auth
- * const app = new Hono<HonoAppContext<"IsNotAuthenticated">>();
  */
 export type HonoAppContext<
   Authenticated extends AuthStatus = "IsMaybeAuthenticated",

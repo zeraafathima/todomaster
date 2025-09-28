@@ -1,30 +1,44 @@
 import { createMiddleware } from "hono/factory";
+import { auth } from "../auth";
+import type { HonoAppContext } from "../auth";
 
-import { HTTPException } from "hono/http-exception";
-import type { HonoAppContext } from "../auth.ts";
-
-export const withAuth = createMiddleware<HonoAppContext<"IsAuthenticated">>(
+export const withAuth = createMiddleware<HonoAppContext>(
   async (c, next) => {
-    const user = c.get("user");
+    const session = await auth.api.getSession({
+      headers: c.req.raw.headers, // Use raw headers instead of header()
+    });
 
-    if (!user) {
-      throw new HTTPException(401, { message: "Please login" });
+    if (!session) {
+      return c.json({ error: "Unauthorized" }, 401);
     }
+
+    c.set("user", session.user);
+    c.set("session", session.session);
 
     await next();
   }
 );
 
-export const withoutAuth = createMiddleware<
-  HonoAppContext<"IsNotAuthenticated">
->(async (c, next) => {
-  const user = c.get("user");
+export const maybeAuth = createMiddleware<HonoAppContext>(
+  async (c, next) => {
+    try {
+      const session = await auth.api.getSession({
+        headers: c.req.raw.headers, // Use raw headers instead of header()
+      });
 
-  if (user) {
-    throw new HTTPException(400, {
-      message: "Only non-authenticated users can access this route",
-    });
+      if (session) {
+        c.set("user", session.user);
+        c.set("session", session.session);
+      } else {
+        c.set("user", null);
+        c.set("session", null);
+      }
+    } catch (error) {
+      // If session parsing fails, continue without auth
+      c.set("user", null);
+      c.set("session", null);
+    }
+
+    await next();
   }
-
-  await next();
-});
+);
